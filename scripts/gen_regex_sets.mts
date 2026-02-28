@@ -69,7 +69,7 @@ async function writeUnicodeStringsMapping() {
     'RGI_Emoji_ZWJ_Sequence',
     'RGI_Emoji',
   ]) {
-    const file = path.resolve(unicodeDir, 'Sequence_Property', cat, 'index.js');
+    const file = `file://${path.resolve(unicodeDir, 'Sequence_Property', cat, 'index.js')}`;
     // eslint-disable-next-line no-await-in-loop
     const { default: strings } = await import(file);
     data[cat] = strings.join(',');
