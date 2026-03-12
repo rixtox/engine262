@@ -80,17 +80,17 @@ const workers = Array.from({ length: workersToStart }, (_, index) => createWorke
  */
 const workerHasPendingTask: boolean[] = new Array(workersToStart).fill(false);
 
-const [
-  slowList,
-  slowListCI,
-  skipList,
-  assertToBeFailedList,
-] = await Promise.all([
-  readListPaths(inputs.SlowList, false),
-  readListPaths(inputs.SlowListCI, true),
-  readListPaths(inputs.SkipList, false),
-  readListPaths(inputs.AssertToBeFailedList, false),
-]);
+// const [
+//   // slowList,
+//   // slowListCI,
+//   // skipList,
+//   // assertToBeFailedList,
+// ] = await Promise.all([
+//   // readListPaths(inputs.SlowList, false),
+//   // readListPaths(inputs.SlowListCI, true),
+//   // readListPaths(inputs.SkipList, false),
+//   // readListPaths(inputs.AssertToBeFailedList, false),
+// ]);
 
 if (outputStreams.AssertToBeFailedList) {
   outputStreams.AssertToBeFailedList.write('\n# Failed tests appended by --update-failed-tests\n');
@@ -116,15 +116,15 @@ function discoverTest(test: Test) {
   if (disabledFeature) {
     return reporter.skipTest(test.id, 'feature-disabled', disabledFeature);
   }
-  if (skipList.has(test.file)) {
-    return reporter.skipTest(test.id, 'skip-list');
-  }
-  if (slowList.has(test.file) && !args.values['run-slow']) {
-    return reporter.skipTest(test.id, 'slow-list');
-  }
-  if (isCI && slowListCI.has(test.file) && !args.values['run-slow']) {
-    return reporter.skipTest(test.id, 'slow-list');
-  }
+  // if (skipList.has(test.file)) {
+  //   return reporter.skipTest(test.id, 'skip-list');
+  // }
+  // if (slowList.has(test.file) && !args.values['run-slow']) {
+  //   return reporter.skipTest(test.id, 'slow-list');
+  // }
+  // if (isCI && slowListCI.has(test.file) && !args.values['run-slow']) {
+  //   return reporter.skipTest(test.id, 'slow-list');
+  // }
   pendingTests.push(test);
   distributeTest();
   return undefined;
@@ -340,30 +340,30 @@ function createWorker(workerId: number) {
         workerHasPendingTask[workerId] = false;
         reporter.updateWorker(workerId, null);
         distributeTest();
-        if (assertToBeFailedList.has(message.file)) {
-          if (currentRunFailedTestFiles.has(message.file)) {
-            return reporter.testFailed(message.testId);
-          } else {
-            currentRunFailedTestFiles.add(message.file);
-            return fail({
-              file: message.file,
-              description: 'The test is declared to be failed, but passed.',
-              error: '',
-              flags: message.flags,
-              status: 'FAIL',
-              testId: message.testId,
-              stack: [],
-            }, false);
-          }
-        }
+        // if (assertToBeFailedList.has(message.file)) {
+        //   if (currentRunFailedTestFiles.has(message.file)) {
+        //     return reporter.testFailed(message.testId);
+        //   } else {
+        //     currentRunFailedTestFiles.add(message.file);
+        //     return fail({
+        //       file: message.file,
+        //       description: 'The test is declared to be failed, but passed.',
+        //       error: '',
+        //       flags: message.flags,
+        //       status: 'FAIL',
+        //       testId: message.testId,
+        //       stack: [],
+        //     }, false);
+        //   }
+        // }
         return reporter.testPassed(message.testId);
       case 'FAIL': {
         workerHasPendingTask[workerId] = false;
         reporter.updateWorker(workerId, null);
         distributeTest();
-        if (assertToBeFailedList.has(message.file)) {
-          return reporter.assertFailedTestFails(message.testId);
-        }
+        // if (assertToBeFailedList.has(message.file)) {
+        //   return reporter.assertFailedTestFails(message.testId);
+        // }
         if (currentRunFailedTestFiles.has(message.file)) {
           return reporter.testFailed(message.testId);
         }

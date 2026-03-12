@@ -11,6 +11,7 @@ import { link, type Test } from './base.mts';
 
 const { createElement: h } = React;
 export const isCI = process.env.CI || process.env.CONTINUOUS_INTEGRATION;
+export const isDEBUG = process.env.DEBUG;
 export const supportColor = !isCI && styleText('red', 'test') !== 'test';
 
 function Fragment(...children: (React.JSX.Element | null)[]) {
@@ -337,10 +338,12 @@ class BasicReporter extends TestReporter {
       const {
         failed, passed, pending, ready, skipped, total,
       } = this.getStats();
-      if (ready) {
-        console.log(`Total ${total}, ${passed} passed, ${skipped} skipped, ${failed} failed, ${pending} pending`);
-      } else {
-        console.log(`Total ${total}, ${passed} passed, ${skipped} skipped, ${failed} failed`);
+      if (!isDEBUG) {
+        if (ready) {
+          console.log(`Total ${total}, ${passed} passed, ${skipped} skipped, ${failed} failed, ${pending} pending`);
+        } else {
+          console.log(`Total ${total}, ${passed} passed, ${skipped} skipped, ${failed} failed`);
+        }
       }
       const seen = new Set();
       this.workers.forEach((task) => {
@@ -349,7 +352,7 @@ class BasicReporter extends TestReporter {
         }
         seen.add(task.file);
         const time = task?.getRuntimeSeconds() || 0;
-        if (time >= this.slowThreshold) {
+        if (!isDEBUG && time >= this.slowThreshold) {
           console.log(`${task?.file} is slow. Taking ${time}s.`);
         }
       });
