@@ -88,12 +88,14 @@ function* EvaluateBody_AsyncConciseBody({ ExpressionBody }: ParseNode.AsyncConci
 export function* EvaluateBody_GeneratorBody(GeneratorBody: ParseNode.GeneratorBody, functionObject: ECMAScriptFunctionObject, argumentsList: Arguments): StatementEvaluator {
   // 1. Perform ? FunctionDeclarationInstantiation(functionObject, argumentsList).
   Q(yield* FunctionDeclarationInstantiation(functionObject, argumentsList));
-  // 2. Let G be ? OrdinaryCreateFromConstructor(functionObject, "%GeneratorPrototype%", « [[GeneratorState]], [[GeneratorContext]], [[GeneratorBrand]] »).
-  const G = Q(yield* OrdinaryCreateFromConstructor(functionObject, '%GeneratorFunction.prototype.prototype%', ['GeneratorState', 'GeneratorContext', 'GeneratorBrand'])) as Mutable<GeneratorObject>;
+  // 2. Let G be ? OrdinaryCreateFromConstructor(functionObject, "%GeneratorPrototype%", « [[GeneratorState]], [[GeneratorContext]], [[GeneratorBrand]], [[DelegateIterator]] »).
+  const G = Q(yield* OrdinaryCreateFromConstructor(functionObject, '%GeneratorFunction.prototype.prototype%', ['GeneratorState', 'GeneratorContext', 'GeneratorBrand', 'DelegateIterator', 'DelegateResult'])) as Mutable<GeneratorObject>;
   // 3. Set G.[[GeneratorBrand]] to empty.
   G.GeneratorBrand = undefined;
   // 4. Set G.[[GeneratorState]] to suspended-start.
   G.GeneratorState = 'suspendedStart';
+  // 4.1. Set G.[[DelegateIterator]] to an undefined.
+  G.DelegateIterator = undefined;
   // 5. Perform GeneratorStart(G, FunctionBody).
   GeneratorStart(G, GeneratorBody);
   // 6. Return ReturnCompletion(G).

@@ -21,6 +21,9 @@ import {
   Assert,
   AsyncGeneratorYield,
   CreateIteratorResultObject,
+  IteratorComplete,
+  IteratorNext,
+  IteratorValue,
   OrdinaryObjectCreate,
   RequireInternalSlot,
   SameValue,
@@ -34,6 +37,7 @@ export interface GeneratorObject extends OrdinaryObject {
   GeneratorContext: ExecutionContext | null;
   readonly GeneratorBrand: JSStringValue | undefined;
   UnderlyingIterators?: IteratorRecord[];
+  DelegateIterator?: IteratorRecord;
   // NON-SPEC
   HostCapturedValues?: readonly Value[];
 }
@@ -151,6 +155,45 @@ export function GeneratorValidate(generator: Value, generatorBrand: JSStringValu
   return state;
 }
 
+function* GeneratorResumeDelegate(generator: GeneratorObject, delegateRecord: IteratorRecord, value?: Value): YieldEvaluator {
+  const methodContext = surroundingAgent.runningExecutionContext;
+  const genContext = generator.GeneratorContext!;
+  generator.GeneratorState = 'executing';
+  surroundingAgent.executionContextStack.push(genContext);
+
+  const delegateResult = EnsureCompletion(yield* IteratorNext(delegateRecord, value));
+
+  let continuation: NormalCompletion<Value> | ThrowCompletion | undefined;
+
+  if (delegateResult instanceof ThrowCompletion) {
+    continuation = delegateResult as ThrowCompletion;
+  } else {
+    const done = EnsureCompletion(yield* IteratorComplete(X(delegateResult)));
+    if (done instanceof ThrowCompletion) {
+      delegateRecord.Done = Value.true;
+      continuation = done as ThrowCompletion;
+    } else if (done.Value === Value.true) {
+      delegateRecord.Done = Value.true;
+      continuation = EnsureCompletion(yield* IteratorValue(X(delegateResult)));
+    }
+  }
+
+  if (continuation !== undefined) {
+    const result = EnsureCompletion(yield* resume(genContext, { type: 'generator-resume', value: continuation }));
+    // When we return here, genContext has already been removed from the execution
+    // context stack and methodContext is the currently running execution context.
+    Assert(surroundingAgent.runningExecutionContext === methodContext);
+    return Completion(result);
+  }
+
+  // delegate has yielded a value, we can return early without resuming the generator
+  // but we need to restore the generator state and execution context stack.
+  generator.GeneratorState = 'suspendedYield';
+  surroundingAgent.executionContextStack.pop(genContext);
+  Assert(surroundingAgent.runningExecutionContext === methodContext);
+  return Completion(delegateResult);
+}
+
 /** https://tc39.es/ecma262/#sec-generatorresume */
 export function* GeneratorResume(generator: Value, value: Value | void, generatorBrand: JSStringValue | undefined) {
   // 1. Let state be ? GeneratorValidate(generator, generatorBrand).
@@ -162,11 +205,16 @@ export function* GeneratorResume(generator: Value, value: Value | void, generato
   }
   // 3. Assert: state is either suspendedStart or suspendedYield.
   Assert(state === 'suspendedStart' || state === 'suspendedYield');
-  // 4. Let genContext be generator.[[GeneratorContext]].
-  const genContext = generator.GeneratorContext!;
+  
+  const delegateIterator = generator.DelegateIterator;
+  if (delegateIterator !== undefined) {
+    return yield* GeneratorResumeDelegate(generator, delegateIterator, value ?? Value.undefined);
+  }
+
   // 5. Let methodContext be the running execution context.
   // 6. Suspend methodContext.
   const methodContext = surroundingAgent.runningExecutionContext;
+  const genContext = generator.GeneratorContext!;
   // 7. Set generator.[[GeneratorState]] to executing.
   generator.GeneratorState = 'executing';
   // 8. Push genContext onto the execution context stack.
@@ -246,6 +294,31 @@ export function GetGeneratorKind(): 'async' | 'sync' | 'non-generator' {
   }
   // 5. Else, return sync.
   return 'sync';
+}
+
+export function GeneratorPushDelegateIterator(iteratorRecord: IteratorRecord): void {
+  const genContext = surroundingAgent.runningExecutionContext;
+  Assert(genContext.Generator != null);
+  const generator = genContext.Generator;
+  if ('GeneratorState' in generator) {
+    Assert(generator.DelegateIterator === undefined);
+    generator.DelegateIterator = iteratorRecord;
+  } else {
+    // throw new Error('TODO: Add AsyncGenerator support');
+  }
+}
+
+export function GeneratorPopDelegateIterator(iteratorRecord: IteratorRecord): void {
+  const genContext = surroundingAgent.runningExecutionContext;
+  Assert(genContext.Generator != null);
+  const generator = genContext.Generator;
+  if ('GeneratorState' in generator) {
+    const delegateIterator = generator.DelegateIterator;
+    Assert(delegateIterator === iteratorRecord);
+    generator.DelegateIterator = undefined;
+  } else {
+    // throw new Error('TODO: Add AsyncGenerator support');
+  }
 }
 
 /** https://tc39.es/ecma262/#sec-generatoryield */
