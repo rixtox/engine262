@@ -16,6 +16,29 @@
             "outFiles": [
                 "${workspaceFolder}/lib/*.js"
             ]
+        },
+        {
+            "type": "node",
+            "request": "launch",
+            "name": "Test262",
+            "skipFiles": [
+                "<node_internals>/**"
+            ],
+            "console": "integratedTerminal",
+            "program": "${workspaceFolder}\\test\\test262\\test262.mts",
+            "args": [
+                "language/expressions/yield/star-iterable.js"
+            ],
+            "env": {
+                "NUM_WORKERS": "1",
+                "CI": "1",
+                "DEBUG": "1",
+                "NODE_OPTIONS": "--enable-source-maps --disable-warning=ExperimentalWarning"
+            },
+            "autoAttachChildProcesses": true,
+            "outFiles": [
+                "${workspaceFolder}/lib/*.js"
+            ]
         }
     ]
 }

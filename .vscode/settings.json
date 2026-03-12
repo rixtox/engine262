@@ -10,4 +10,5 @@
         "features": "ini",
         "failed": "ini"
     },
+    // "git.enabled": false,
 }
